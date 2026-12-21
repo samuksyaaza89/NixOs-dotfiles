@@ -1,0 +1,96 @@
+spawn-at-startup "noctalia"
+
+input {
+    keyboard {
+        xkb {
+            layout "us"
+	    variant "intl" 
+        }
+    }
+    touchpad {
+        tap
+        natural-scroll
+    }
+}
+
+output "HDMI-A-1" {
+    position x=0 y=0
+}
+output "eDP-1" {
+    position x=1920 y=0
+}
+
+layout {
+    gaps 12
+    center-focused-column "never"
+
+    preset-column-widths {
+        proportion 0.5
+        proportion 0.66667
+    }
+
+    default-column-width { proportion 0.5; }
+
+    focus-ring {
+        width 2
+        active-color "#cba6f7"
+        inactive-color "#45475a"
+    }
+
+    shadow {
+        on
+    }
+}
+
+
+window-rule {
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+window-rule {
+    match app-id="^org\\.gnome\\.Nautilus$"
+    open-floating true
+}
+
+window-rule {
+    match app-id="^kitty$"
+    draw-border-with-background false
+    geometry-corner-radius 12
+    clip-to-geometry true
+}
+
+binds {
+    Mod+T { spawn "kitty"; }
+    Mod+E { spawn "thunar"; }
+    Mod+W { spawn "zen-beta";}
+    Mod+Q { close-window; }
+    Mod+Shift+E { quit; }
+
+    Mod+Left  { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up    { focus-window-up; }
+    Mod+Down  { focus-window-down; }
+
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+
+    Mod+V { toggle-window-floating; }
+    Mod+F { maximize-column; }
+
+    Mod+WheelScrollDown      { focus-workspace-down; }
+    Mod+WheelScrollUp        { focus-workspace-up; }
+
+    Mod+Shift+WheelScrollDown { focus-column-right; }
+    Mod+Shift+WheelScrollUp   { focus-column-left; }
+
+    Print { screenshot; }
+    Mod+G { screenshot; }
+}
