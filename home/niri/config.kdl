@@ -1,16 +1,18 @@
 spawn-at-startup "noctalia"
+prefer-no-csd
 
 input {
     keyboard {
         xkb {
             layout "us"
-	    variant "intl" 
+            variant "intl"
         }
     }
     touchpad {
         tap
         natural-scroll
     }
+    focus-follows-mouse max-scroll-amount="0%"
 }
 
 output "HDMI-A-1" {
@@ -20,9 +22,20 @@ output "eDP-1" {
     position x=1920 y=0
 }
 
+cursor {
+    xcursor-theme "Bibata-Modern-Classic"
+    xcursor-size 24
+}
+
+overview {
+    zoom 0.45
+    backdrop-color "#11111b"
+}
+
+// cores, borda, sombra e abas ficam em visual.kdl
 layout {
     gaps 12
-    center-focused-column "never"
+    center-focused-column "on-overflow"
 
     preset-column-widths {
         proportion 0.5
@@ -30,22 +43,30 @@ layout {
     }
 
     default-column-width { proportion 0.5; }
-
-    focus-ring {
-        width 2
-        active-color "#cba6f7"
-        inactive-color "#45475a"
-    }
-
-    shadow {
-        on
-    }
 }
 
+blur {
+    passes 2
+    offset 2
+    noise 0.02
+    saturation 1.5
+}
 
+// todas as janelas
 window-rule {
     geometry-corner-radius 12
     clip-to-geometry true
+    draw-border-with-background false
+
+    background-effect {
+        blur true
+        xray false
+    }
+}
+
+window-rule {
+    match is-active=false
+    opacity 0.92
 }
 
 window-rule {
@@ -54,16 +75,15 @@ window-rule {
 }
 
 window-rule {
-    match app-id="^kitty$"
-    draw-border-with-background false
-    geometry-corner-radius 12
-    clip-to-geometry true
+    match title="^Picture-in-Picture$"
+    open-floating true
+    opacity 1.0
 }
 
 binds {
     Mod+T { spawn "kitty"; }
     Mod+E { spawn "thunar"; }
-    Mod+W { spawn "zen-beta";}
+    Mod+W { spawn "zen-beta"; }
     Mod+Q { close-window; }
     Mod+Shift+E { quit; }
 
@@ -71,6 +91,11 @@ binds {
     Mod+Right { focus-column-right; }
     Mod+Up    { focus-window-up; }
     Mod+Down  { focus-window-down; }
+
+    Mod+Ctrl+Left  { move-column-left; }
+    Mod+Ctrl+Right { move-column-right; }
+    Mod+Ctrl+Up    { move-window-up; }
+    Mod+Ctrl+Down  { move-window-down; }
 
     Mod+1 { focus-workspace 1; }
     Mod+2 { focus-workspace 2; }
@@ -82,11 +107,14 @@ binds {
     Mod+Shift+3 { move-column-to-workspace 3; }
     Mod+Shift+4 { move-column-to-workspace 4; }
 
+    Mod+O { toggle-overview; }
+    Mod+B { toggle-column-tabbed-display; }
+    Mod+R { switch-preset-column-width; }
     Mod+V { toggle-window-floating; }
     Mod+F { maximize-column; }
 
-    Mod+WheelScrollDown      { focus-workspace-down; }
-    Mod+WheelScrollUp        { focus-workspace-up; }
+    Mod+WheelScrollDown { focus-workspace-down; }
+    Mod+WheelScrollUp   { focus-workspace-up; }
 
     Mod+Shift+WheelScrollDown { focus-column-right; }
     Mod+Shift+WheelScrollUp   { focus-column-left; }
@@ -94,3 +122,139 @@ binds {
     Print { screenshot; }
     Mod+G { screenshot; }
 }
+
+animations {
+    // fumaca se condensando
+    window-open {
+        duration-ms 350
+        curve "linear"
+        custom-shader r"
+            float hash(vec2 p) {
+                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+            }
+
+            float noise(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                           mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+            }
+
+            float fbm(vec2 p) {
+                float v = 0.0;
+                float a = 0.5;
+                mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+                for (int i = 0; i < 4; i++) {
+                    v += a * noise(p);
+                    p = rot * p * 2.0;
+                    a *= 0.5;
+                }
+                return v / 0.94;
+            }
+
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                float r = 1.0 - p;
+                vec2 uv = coords_geo.xy;
+                vec2 st = uv * size_geo.xy / 140.0 + niri_random_seed * 50.0;
+
+                vec2 q = vec2(fbm(st - p * vec2(1.5, 2.0)),
+                              fbm(st + vec2(5.2, 1.3) + p * vec2(2.0, -1.5)));
+                float d = fbm(st + 3.0 * q);
+
+                vec2 src = uv + (q - 0.5) * 0.12 * r;
+                vec3 tex = niri_geo_to_tex * vec3(src, 1.0);
+                float show = smoothstep(d * 0.4, d * 0.4 + 0.4, p * 1.2);
+                vec4 win = texture2D(niri_tex, tex.st) * show;
+
+                float wisp = pow(1.0 - abs(2.0 * d - 1.0), 4.0);
+                vec2 edge = smoothstep(0.0, 0.25, uv) * smoothstep(0.0, 0.25, 1.0 - uv);
+                float amount = smoothstep(0.0, 0.2, p) * r;
+                float a = 0.45 * wisp * edge.x * edge.y * amount;
+                vec4 smoke = vec4(vec3(0.82, 0.82, 0.86) * a, a);
+
+                return smoke + win * (1.0 - smoke.a);
+            }
+        "
+    }
+
+    // fumaca se desfazendo
+    window-close {
+        duration-ms 450
+        curve "linear"
+        custom-shader r"
+            float hash(vec2 p) {
+                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+            }
+
+            float noise(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                           mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+            }
+
+            float fbm(vec2 p) {
+                float v = 0.0;
+                float a = 0.5;
+                mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+                for (int i = 0; i < 5; i++) {
+                    v += a * noise(p);
+                    p = rot * p * 2.0;
+                    a *= 0.5;
+                }
+                return v / 0.97;
+            }
+
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                vec2 uv = coords_geo.xy;
+                vec2 st = uv * size_geo.xy / 140.0 + niri_random_seed * 50.0;
+
+                vec2 q = vec2(fbm(st + p * vec2(1.5, 2.0)),
+                              fbm(st + vec2(5.2, 1.3) - p * vec2(2.0, -1.5)));
+                float d = fbm(st * vec2(1.6, 1.0) + 3.0 * q + vec2(0.0, p * 2.5));
+
+                // a janela ondula de leve e some rapido
+                vec2 src = uv + (q - 0.5) * 0.18 * p;
+                src.y += 0.05 * p;
+                vec3 tex = niri_geo_to_tex * vec3(src, 1.0);
+                float burn = smoothstep(d * 0.4, d * 0.4 + 0.3, p * 1.2);
+                vec4 win = texture2D(niri_tex, tex.st) * (1.0 - burn);
+
+                // fiapos finos, sem passar das bordas da janela
+                float wisp = pow(1.0 - abs(2.0 * d - 1.0), 4.0);
+                vec2 edge = smoothstep(0.0, 0.25, uv) * smoothstep(0.0, 0.25, 1.0 - uv);
+                float amount = smoothstep(0.0, 0.25, p) * (1.0 - smoothstep(0.4, 1.0, p));
+                float a = 0.4 * wisp * edge.x * edge.y * amount;
+                vec4 smoke = vec4(vec3(0.82, 0.82, 0.86) * a, a);
+
+                return smoke + win * (1.0 - smoke.a);
+            }
+        "
+    }
+
+    // mover e reorganizar janelas
+    window-movement {
+        spring damping-ratio=0.85 stiffness=600 epsilon=0.0001
+    }
+    // rolagem lateral entre colunas
+    horizontal-view-movement {
+        spring damping-ratio=0.9 stiffness=600 epsilon=0.0001
+    }
+    window-resize {
+        spring damping-ratio=0.9 stiffness=700 epsilon=0.0001
+    }
+    workspace-switch {
+        spring damping-ratio=0.9 stiffness=700 epsilon=0.0001
+    }
+    overview-open-close {
+        spring damping-ratio=0.85 stiffness=600 epsilon=0.0001
+    }
+}
+
+include "noctalia.kdl"
+// precisa vir depois do noctalia para prevalecer
+include "visual.kdl"
